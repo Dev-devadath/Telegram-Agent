@@ -75,6 +75,8 @@ def _get_pool() -> ConnectionPool:
             max_size=DB_POOL_MAX_SIZE,
             timeout=DB_POOL_TIMEOUT,
             kwargs=_pool_kwargs(),
+            # Hosted Postgres drops idle connections; replace dead ones before use
+            check=ConnectionPool.check_connection,
             open=True,
         )
     return _pool
