@@ -31,6 +31,8 @@ from app.shop_store import (
     ShopTaskTemplate,
 )
 
+from app.shop_persistence import save_state
+
 logger = logging.getLogger(__name__)
 
 
@@ -228,6 +230,7 @@ async def dispatch_task(bot: Bot, template: ShopTaskTemplate) -> dict | None:
     # Create instance
     task = create_daily_task(template)
     SHOP_DISPATCHED_TASK_NUMBERS.add(template.task_number)
+    save_state()
 
     # Build message
     staff_name = SHOP_STAFF.get(template.staff_id, {}).get("name", template.staff_id)
@@ -267,6 +270,7 @@ async def on_task_completed(bot: Bot, task_number: int):
     Fires any dependent tasks (AFTER T* pattern).
     """
     SHOP_COMPLETED_TASK_NUMBERS.add(task_number)
+    save_state()
     logger.info(f"Task #{task_number} completed — checking for dependents")
 
     dependents = get_dependents(task_number)
@@ -455,7 +459,7 @@ async def morning_broadcast(bot: Bot):
                     f"📊 Today's overview:\n"
                     f"  👥 {staff_count} active staff members\n"
                     f"  📋 {total} tasks scheduled\n\n"
-                    f"_Use /shopstatus to see detailed status._"
+                    f"_Use /status to see detailed status._"
                 ),
                 parse_mode=ParseMode.MARKDOWN,
             )

@@ -45,6 +45,7 @@ def _setup_shop_scheduler(app: Application):
     try:
         from app.shop_store import load_shop_tasks, IST
         from app.shop_scheduler import schedule_shop_tasks, morning_broadcast_job, daily_reset_job
+        from app.shop_persistence import load_state
 
         # Load task templates from CSV
         try:
@@ -60,6 +61,9 @@ def _setup_shop_scheduler(app: Application):
         # Schedule individual task jobs at their CSV times (normal mode)
         preview = schedule_shop_tasks(app.job_queue, test_mode=False)
         logger.info(f"🏪 Shop Mode: {len(preview)} task jobs scheduled")
+
+        # After scheduling, which clears the dispatched set
+        load_state()
 
         # Schedule morning broadcast at 7:55 AM IST daily
         app.job_queue.run_daily(

@@ -1,17 +1,25 @@
-# render.yaml — Render deployment config
+# render.yaml — Render deployment config (shop mode)
+#
+# The free plan sleeps after 15 min without traffic, and scheduled tasks don't
+# fire while asleep. An outside service must GET /wake every 10 min.
+# Free also has no persistent disk, so staff registrations live in
+# SHOP_STAFF_CHAT_IDS ("haris:111,junaid:222"; IDs are in the logs after /start).
 services:
   - type: web
     name: household-telegram-bot
     runtime: python
     buildCommand: pip install -r requirements.txt
     startCommand: python run_telegram.py
+    healthCheckPath: /status
     plan: free
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: BOT_MODE
+        value: shop
       - key: TELEGRAM_BOT_TOKEN
         sync: false
-      - key: MANAGER_CHAT_ID
+      - key: SHOP_OWNER_CHAT_ID
         sync: false
-      - key: GROQ_API_KEY
-        sync: false
-      - key: GOOGLE_API_KEY
+      - key: SHOP_STAFF_CHAT_IDS
         sync: false

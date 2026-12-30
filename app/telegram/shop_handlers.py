@@ -33,6 +33,7 @@ from app.telegram.registry import (
     is_shop_owner,
     get_shop_owner_chat_ids,
 )
+from app.shop_persistence import pause_saving, save_state
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +53,8 @@ async def shopstart_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             "👔 *Welcome, Owner!*\n\n"
             "🏪 Shop Mode is active.\n\n"
             "Available commands:\n"
-            "• /shopbroadcast — Send morning task summary to all staff\n"
-            "• /shopstatus — View all tasks and their status\n",
+            "• /broadcast — Send morning task summary to all staff\n"
+            "• /status — View all tasks and their status\n",
             parse_mode=ParseMode.MARKDOWN,
         )
         return
@@ -64,7 +65,7 @@ async def shopstart_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         staff_name = SHOP_STAFF.get(existing, {}).get("name", existing)
         await update.message.reply_text(
             f"✅ You're already registered as *{staff_name}* (Shop Mode).\n"
-            f"Use /shopstatus to see your tasks.",
+            f"Use /status to see your tasks.",
             parse_mode=ParseMode.MARKDOWN,
         )
         return
@@ -109,6 +110,7 @@ async def shop_register_callback(update: Update, context: ContextTypes.DEFAULT_T
 
     success = register_shop_staff(staff_id, chat_id)
     if success:
+        save_state()
         staff_name = SHOP_STAFF[staff_id]["name"]
         shop = SHOP_STAFF[staff_id].get("shop", "")
         shop_label = f" (Shop {shop})" if isinstance(shop, int) else ""
@@ -117,7 +119,7 @@ async def shop_register_callback(update: Update, context: ContextTypes.DEFAULT_T
             f"✅ *Registered successfully!*\n\n"
             f"You are now: *{staff_name}*{shop_label}\n"
             f"You'll receive task notifications here.\n\n"
-            f"Use /shopstatus to check your tasks anytime.",
+            f"Use /status to check your tasks anytime.",
             parse_mode=ParseMode.MARKDOWN,
         )
         logger.info(f"Shop staff registered: {staff_id} → chat_id {chat_id}")
@@ -176,7 +178,7 @@ async def shopstatus_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
     staff_id = get_shop_staff_by_chat(chat_id)
     if not staff_id:
         await update.message.reply_text(
-            "⚠️ You're not registered for Shop Mode. Use /shopstart to register."
+            "⚠️ You're not registered for Shop Mode. Use /start to register."
         )
         return
 
@@ -214,7 +216,7 @@ async def shopbroadcast_command(update: Update, context: ContextTypes.DEFAULT_TY
     logger.info(f"[SHOP-CMD] /broadcast from chat_id={chat_id}")
 
     if not is_shop_owner(chat_id):
-        await update.message.reply_text("⚠️ Only the owner can use /shopbroadcast.")
+        await update.message.reply_text("⚠️ Only the owner can use /broadcast.")
         return
 
     # Ensure templates are loaded
@@ -228,7 +230,7 @@ async def shopbroadcast_command(update: Update, context: ContextTypes.DEFAULT_TY
     registered = get_registered_shop_staff()
     if not registered:
         await update.message.reply_text(
-            "⚠️ No shop staff registered yet. Staff need to /shopstart first."
+            "⚠️ No shop staff registered yet. Staff need to /start first."
         )
         return
 
@@ -273,6 +275,7 @@ async def shop_done_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     task["status"] = "in_progress"
     task["worker_response"] = True
     task["completed_at"] = now_iso()
+    save_state()
 
     # Update the message
     await query.edit_message_text(
@@ -363,7 +366,8 @@ async def shoptestmode_command(update: Update, context: ContextTypes.DEFAULT_TYP
         await update.message.reply_text("⚠️ Only the owner can enable shop test mode.")
         return
 
-    # Register this chat_id as all staff members
+    # Register this chat_id as all staff members (not saved: a restart undoes it)
+    pause_saving()
     test_staff = ["sanoof", "favan", "junaid", "haris", "yousuf"]
     registered = []
     for sid in test_staff:

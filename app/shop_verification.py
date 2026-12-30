@@ -16,6 +16,8 @@ from app.shop_store import (
     now_iso,
 )
 
+from app.shop_persistence import save_state
+
 logger = logging.getLogger(__name__)
 
 
@@ -113,6 +115,7 @@ async def process_shop_verification(bot: Bot, task_id: str, confirmed: bool) -> 
     else:
         task["status"] = "rejected"
         task["verifier_response"] = False
+        save_state()
         result = f"❌ Rejected: {staff_name}'s task \"{task['description']}\""
 
     # Notify the staff member
